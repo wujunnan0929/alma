@@ -1,12 +1,12 @@
 import asyncio
+import threading
 from typing import List, Dict, Any, Optional, final
-import openai
-from openai import AsyncOpenAI, OpenAI
 import json
 import jsonschema
 import os
 import re
 from scipy.spatial.distance import cosine
+from openai import AsyncOpenAI
 from dotenv import load_dotenv
 from logger import get_logger
 log = get_logger("main")
@@ -18,8 +18,11 @@ load_dotenv(dotenv_path=os.environ.get("DOTENV_PATH"), override=True)
 LLM_BASE_URL = os.getenv("LLM_BASE_URL") or os.getenv("DEEPSEEK_BASE_URL") or "https://api.deepseek.com"
 LLM_API_KEY = os.getenv("LLM_API_KEY") or os.getenv("DEEPSEEK_API_KEY") or os.getenv("OPENAI_API_KEY")
 
-# DeepSeek does not offer an embeddings endpoint, so embeddings keep a separate
-# OpenAI-compatible client (defaults to OpenAI). Override with EMBEDDING_BASE_URL.
+# DeepSeek does not provide an embeddings endpoint, so embeddings default to a
+# LOCAL sentence-transformers model (no API key / no network at inference time).
+# Set EMBEDDING_BASE_URL to use an OpenAI-compatible embeddings API instead
+# (e.g. SiliconFlow, OpenAI, ...), optionally overriding EMBEDDING_API_KEY.
+EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL") or "BAAI/bge-small-en-v1.5"
 EMBEDDING_BASE_URL = os.getenv("EMBEDDING_BASE_URL") or None
 EMBEDDING_API_KEY = os.getenv("EMBEDDING_API_KEY") or os.getenv("OPENAI_API_KEY") or os.getenv("DEEPSEEK_API_KEY")
 
@@ -141,26 +144,50 @@ class Agent:
 
 class Embedding:
     """
-    Async embedding manager for computing single or batch embeddings,
-    with optional similarity calculation. Supports token tracking.
+    Embedding manager for single/batch embeddings and similarity computation.
+
+    Backend selection:
+      - By default uses a LOCAL sentence-transformers model (no API key, no
+        network at inference time). Model name comes from EMBEDDING_MODEL
+        (default BAAI/bge-small-en-v1.5).
+      - If EMBEDDING_BASE_URL is set, uses an OpenAI-compatible embeddings API
+        (e.g. SiliconFlow, OpenAI, ...) instead.
     """
 
-    def __init__(self, model: str = "text-embedding-3-small", retries: int = 3, retry_delay: float = 1.0):
+    def __init__(self, model: Optional[str] = None, retries: int = 3, retry_delay: float = 1.0):
         """
-        Initialize embedding model parameters.
-        :param model: embedding model name
-        :param retries: number of retry attempts for API call
-        :param retry_delay: delay between retries in seconds
+        :param model: embedding model name (local HF model id, or API model id
+                      when EMBEDDING_BASE_URL is set). Defaults to EMBEDDING_MODEL.
+        :param retries: number of retry attempts for API calls (API backend only)
+        :param retry_delay: delay between retries in seconds (API backend only)
         """
-        self.model = model
+        self.model = model or EMBEDDING_MODEL
         self.retries = retries
         self.retry_delay = retry_delay
-        
-        client_kwargs = {"api_key": EMBEDDING_API_KEY}
-        if EMBEDDING_BASE_URL:
-            client_kwargs["base_url"] = EMBEDDING_BASE_URL
-        self.client = AsyncOpenAI(**client_kwargs)
-    
+        self._local_model = None
+        self._local_lock = threading.Lock()
+
+        self._use_api = bool(EMBEDDING_BASE_URL)
+        self.client = None
+        if self._use_api:
+            client_kwargs = {"api_key": EMBEDDING_API_KEY, "base_url": EMBEDDING_BASE_URL}
+            self.client = AsyncOpenAI(**client_kwargs)
+
+    # -------- local backend --------
+    def _get_local_model(self):
+        if self._local_model is None:
+            with self._local_lock:
+                if self._local_model is None:
+                    from sentence_transformers import SentenceTransformer
+                    log.info(f"[Embedding] Loading local embedding model: {self.model}")
+                    self._local_model = SentenceTransformer(self.model)
+        return self._local_model
+
+    def _encode_local(self, texts: List[str]) -> List[List[float]]:
+        model = self._get_local_model()
+        # normalize_embeddings=True makes cosine similarity == dot product.
+        return model.encode(texts, normalize_embeddings=True).tolist()
+
     def __call__(self, texts: List[str]) -> List[List[float]]:
         """
         Safe synchronous entry point that works both inside and outside async loops.
@@ -169,7 +196,7 @@ class Embedding:
             return []
 
         try:
-            loop = asyncio.get_running_loop()
+            asyncio.get_running_loop()
         except RuntimeError:
             # No event loop → safe to use asyncio.run
             return asyncio.run(self.get_batch_embeddings(texts))
@@ -183,34 +210,24 @@ class Embedding:
     async def get_embedding(self, text: str) -> List[float]:
         """
         Compute embedding for a single text string asynchronously.
-        Updates global token tracker automatically.
         """
-        attempt = 0
-        final_error = ''
-         
         assert isinstance(text, str)
-
-        while attempt < self.retries:
-            try:
-                resp = await self.client.embeddings.create(model=self.model, input=text)
-
-                # Update global token tracker
-                from agents.base import GLOBAL_TOKEN_TRACKER
-                if GLOBAL_TOKEN_TRACKER is not None and hasattr(resp, "usage"):
-                    await GLOBAL_TOKEN_TRACKER.update(model_name=self.model, usage=resp.usage)
-
-                return resp.data[0].embedding
-            except Exception as e:
-                attempt += 1
-                log.error(f"[EmbeddingManager] Attempt {attempt} failed: {e}")
-                final_error = e
-                await asyncio.sleep(self.retry_delay)
-        raise RuntimeError(f"Failed to get embedding after {self.retries} attempts, with error: {final_error}")
+        if self._use_api:
+            return (await self._api_embed([text]))[0]
+        return (await asyncio.to_thread(self._encode_local, [text]))[0]
 
     async def get_batch_embeddings(self, texts: List[str]) -> List[List[float]]:
         """
         Compute embeddings for a batch of texts asynchronously.
-        Updates global token tracker automatically.
+        """
+        if self._use_api:
+            return await self._api_embed(texts)
+        return await asyncio.to_thread(self._encode_local, texts)
+
+    async def _api_embed(self, texts: List[str]) -> List[List[float]]:
+        """
+        OpenAI-compatible embeddings API with retries. Updates the global
+        token tracker when usage info is returned.
         """
         attempt = 0
         final_error = ''
@@ -218,7 +235,6 @@ class Embedding:
             try:
                 resp = await self.client.embeddings.create(model=self.model, input=texts)
 
-                # Update global token tracker
                 from agents.base import GLOBAL_TOKEN_TRACKER
                 if GLOBAL_TOKEN_TRACKER is not None and hasattr(resp, "usage"):
                     await GLOBAL_TOKEN_TRACKER.update(model_name=self.model, usage=resp.usage)
@@ -226,11 +242,10 @@ class Embedding:
                 return [item.embedding for item in resp.data]
             except Exception as e:
                 attempt += 1
-                log.error(f"[EmbeddingManager] Batch attempt {attempt} failed: {e}")
+                log.error(f"[EmbeddingManager] Attempt {attempt} failed: {e}")
                 final_error = e
                 await asyncio.sleep(self.retry_delay)
-        log.error(f"Failed to get batch embeddings after {self.retries} attempts. With error: {final_error}")
-        raise RuntimeError(f"Failed to get batch embeddings after {self.retries} attempts. With error: {final_error}")
+        raise RuntimeError(f"Failed to get embeddings after {self.retries} attempts, with error: {final_error}")
 
     @staticmethod
     async def compute_similarity(emb1: List[float], emb2: List[float], metric: str = "cosine") -> float:
@@ -262,11 +277,10 @@ class Embedding:
     def embed_query(self, text: str) -> List[float]:
         """
         For Chroma compatibility: used when querying the collection.
-        Runs the async embedding function in a blocking way.
+        Runs the embedding function in a blocking way.
         """
-        # Chroma expects a sync call
         return self([text])[0]
-    
+
     def embed_documents(self, texts: List[str]) -> List[List[float]]:
         """
         For Chroma compatibility: used when adding documents to the collection.

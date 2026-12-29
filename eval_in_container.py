@@ -34,6 +34,8 @@ async def run_evaluation(
     evals_dir = os.path.join(base_dir, "evals")
     memo_archive_dir = os.path.join(base_dir, "memo_archive")
     env_archive_dir = os.path.join(base_dir, "envs_archive")
+    hf_cache_dir = os.path.join(base_dir, ".hf_cache")
+    os.makedirs(hf_cache_dir, exist_ok=True)
 
     if memory_SHA in BASELINES:
         rel_dir = f'baseline/memo_structure_{memory_SHA}.py'
@@ -92,6 +94,7 @@ async def run_evaluation(
         "--mount", f"type=bind,source={memo_archive_dir},target=/opt/memo_archive",
         "--mount", f"type=bind,source={env_archive_dir},target=/opt/envs_archive",
         "--mount", f"type=bind,source={base_dir}/.env,target=/opt/evals/.env",
+        "--mount", f"type=bind,source={hf_cache_dir},target=/root/.cache/huggingface",
         DOCKER_NAME[task_type],  # docker image name
         "bash", "-c", 
         f"{cmd}"

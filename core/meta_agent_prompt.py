@@ -172,10 +172,10 @@ Class: Agent
 2. Embedding
 Class: Embedding 
 
-- Purpose: Async embedding manager for computing single or batch embeddings, with optional similarity calculation (uses an OpenAI-compatible embedding endpoint such as text-embedding-3-small; DeepSeek does not provide embeddings). Higher insights: this could be used to find connections between texts.
+- Purpose: Embedding manager for computing single or batch embeddings and cosine similarity. Uses a LOCAL sentence-transformers model by default (BAAI/bge-small-en-v1.5), so it works without any API key. Higher insights: use this to find connections between texts.
 - Initialization:
     from utils.hire_agent import Embedding
-    embedder = Embedding(model: str = "text-embedding-3-small", retries: int  = 3, retry_delay: float = 1.0)
+    embedder = Embedding()  # optionally: Embedding(model="BAAI/bge-small-en-v1.5")
 - Key Methods:
     - await embedder.get_embedding(text: str) -> List[float]:
         Computes embedding for a single text string asynchronously.
@@ -187,7 +187,8 @@ Class: Embedding
         Computes similarity between one embedding and a group of embeddings asynchronously.
 
 - Notes:
-    * All embedding calls automatically update a global token tracker.
+    * Do NOT pass an OpenAI model name like "text-embedding-3-small" — embeddings are local by default.
+    * Sync methods for Chroma: embedder.embed_query(text) and embedder.embed_documents(texts). Pass Embedding() as embedding_function.
     * Similarity functions support cosine similarity and run in parallel for efficiency.
 """
 

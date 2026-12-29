@@ -44,6 +44,7 @@ WORKDIR /opt/balrog
 RUN pip install --upgrade pip && \
     pip install "setuptools<81" && \
     pip install -U attrs jsonschema && \
+    pip install sentence-transformers && \
     pip install langchain==0.3.27 langchain-chroma==0.2.6 chromadb==1.3.0 finch-clust && \
     pip install . && \
     if [ -d "/opt/balrog/balrog/environments/nle" ]; then \
