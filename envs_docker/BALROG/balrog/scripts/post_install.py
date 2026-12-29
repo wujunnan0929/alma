@@ -1,10 +1,9 @@
 import os
 import subprocess
 import zipfile
+from importlib import resources
 
-import pkg_resources
-
-DESTINATION_PATH = pkg_resources.resource_filename("minihack", "dat")
+DESTINATION_PATH = str(resources.files("minihack") / "dat")
 BOXOBAN_REPO_URL = "https://github.com/deepmind/boxoban-levels/archive/refs/heads/master.zip"
 
 
