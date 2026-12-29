@@ -5,29 +5,57 @@ from openai import AsyncOpenAI, OpenAI
 import json
 import jsonschema
 import os
+import re
 from scipy.spatial.distance import cosine
 from dotenv import load_dotenv
 from logger import get_logger
 log = get_logger("main")
 load_dotenv(dotenv_path=os.environ.get("DOTENV_PATH"), override=True)
 
+# ---------------- Provider configuration ----------------
+# Chat completions use DeepSeek by default (OpenAI-compatible API). Point
+# LLM_BASE_URL / LLM_API_KEY at another provider to switch back to OpenAI, etc.
+LLM_BASE_URL = os.getenv("LLM_BASE_URL") or os.getenv("DEEPSEEK_BASE_URL") or "https://api.deepseek.com"
+LLM_API_KEY = os.getenv("LLM_API_KEY") or os.getenv("DEEPSEEK_API_KEY") or os.getenv("OPENAI_API_KEY")
+
+# DeepSeek does not offer an embeddings endpoint, so embeddings keep a separate
+# OpenAI-compatible client (defaults to OpenAI). Override with EMBEDDING_BASE_URL.
+EMBEDDING_BASE_URL = os.getenv("EMBEDDING_BASE_URL") or None
+EMBEDDING_API_KEY = os.getenv("EMBEDDING_API_KEY") or os.getenv("OPENAI_API_KEY") or os.getenv("DEEPSEEK_API_KEY")
+
+
+def _is_deepseek(model: Optional[str]) -> bool:
+    model = (model or "").lower()
+    return "deepseek" in model or "deepseek" in LLM_BASE_URL.lower()
+
+
+def _extract_json(text: Optional[str]):
+    """Parse JSON, tolerating ```json fences emitted by some reasoning models."""
+    if not text:
+        raise json.JSONDecodeError("Empty model output", "", 0)
+    text = text.strip()
+    if text.startswith("```"):
+        match = re.search(r"```(?:json)?\s*(.*?)\s*```", text, re.DOTALL)
+        if match:
+            text = match.group(1).strip()
+    return json.loads(text)
+
 # ---------------- Hire Agent ----------------
 class Agent:
     """
-    Asynchronous wrapper for the OpenAI Chat API.
+    Asynchronous wrapper for an OpenAI-compatible Chat API (DeepSeek by default).
     Allows custom system prompt, user prompt, and optional JSON schema validation.
     """
     def __init__(
         self, 
         system_prompt: str, 
         output_schema: Optional[Dict] = None,
-        model: Optional[str] = 'gpt-4.1',
+        model: Optional[str] = 'deepseek-chat',
     ):
         self.model = model
         self.messages: List[Dict] = [{'role':'system','content':system_prompt + (f"""ONLY output a valid JSON object conforming to the schema. The json schema is given below: {json.dumps(output_schema, ensure_ascii=False, indent = 1)}""" if output_schema else "")}]
         self.output_schema = output_schema or None
-        api_key = os.getenv("OPENAI_API_KEY")
-        self.client = AsyncOpenAI(api_key = api_key)
+        self.client = AsyncOpenAI(api_key=LLM_API_KEY, base_url=LLM_BASE_URL)
 
     def get_agent_config(self) -> Dict[str, Any]:
         """Return the current configuration for the agent."""
@@ -67,11 +95,12 @@ class Agent:
             'messages': chat_messages
         }
         # print(chat_messages)
-        if self.output_schema:
+        deepseek_reasoner = _is_deepseek(self.model) and "reasoner" in (self.model or "").lower()
+        if self.output_schema and not deepseek_reasoner:
             kwargs['response_format'] = {"type": "json_object"}
-        if temperature:
+        if temperature and not deepseek_reasoner:
             kwargs['temperature'] = temperature
-        if reasoning_effort:
+        if reasoning_effort and not _is_deepseek(self.model):
             kwargs['reasoning_effort'] = reasoning_effort
         try:
             resp = await self.client.chat.completions.create(**kwargs)
@@ -95,7 +124,7 @@ class Agent:
         if self.output_schema:
             try:
                 # print(answer)
-                parsed = json.loads(answer)
+                parsed = _extract_json(answer)
                 jsonschema.validate(instance=parsed, schema=self.output_schema)
                 # print(parsed)
                 return parsed
@@ -127,8 +156,10 @@ class Embedding:
         self.retries = retries
         self.retry_delay = retry_delay
         
-        api_key = os.getenv("OPENAI_API_KEY")
-        self.client = AsyncOpenAI(api_key = api_key)
+        client_kwargs = {"api_key": EMBEDDING_API_KEY}
+        if EMBEDDING_BASE_URL:
+            client_kwargs["base_url"] = EMBEDDING_BASE_URL
+        self.client = AsyncOpenAI(**client_kwargs)
     
     def __call__(self, texts: List[str]) -> List[List[float]]:
         """
@@ -241,4 +272,3 @@ class Embedding:
         For Chroma compatibility: used when adding documents to the collection.
         """
         return self(texts)
-

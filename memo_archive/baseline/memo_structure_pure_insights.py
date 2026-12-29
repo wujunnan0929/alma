@@ -178,7 +178,7 @@ class InsightsMemory(MemoStructure):
 
       agent = Agent(
          system_prompt = INSIGHTS_MODIFICATION_PROMPT,
-         model = 'gpt-4o-mini'
+         model = 'deepseek-chat'
       )
       max_retries = 3
 

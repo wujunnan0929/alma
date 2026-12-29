@@ -137,7 +137,7 @@ class TaskParsingLayer(Sub_memo_layer):
             database=None,
         )
         self.parser_agent = Agent(
-            model="gpt-4o-mini",
+            model="deepseek-chat",
             system_prompt=(
                 "Extract structured fields from a TextWorld initial observation and goal. "
                 "Be concise and avoid hallucinations. Use only what is explicitly present."
@@ -266,7 +266,7 @@ class StrategyLibraryLayer(Sub_memo_layer):
         )
         self.db: Chroma = self.database  # type: ignore
         self.summarizer = Agent(
-            model="gpt-4o-mini",
+            model="deepseek-chat",
             system_prompt=(
                 "Summarize a TextWorld trajectory into a compact, transferable strategy.\n"
                 "Extract key actions, preconditions, success and failure signals."
@@ -522,7 +522,7 @@ class FailureMemoryLayer(Sub_memo_layer):
         )
         self.db: Chroma = self.database  # type: ignore
         self.analyzer = Agent(
-            model="gpt-4o-mini",
+            model="deepseek-chat",
             system_prompt=(
                 "Analyze failures in a TextWorld trajectory. Identify pitfalls and suggest corrective actions."
             ),

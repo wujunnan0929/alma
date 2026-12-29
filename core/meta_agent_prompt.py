@@ -141,7 +141,7 @@ TOOLS AVAILABLE:
 1. Hire Agent
 Class: Agent
 
-- Purpose: Asynchronous wrapper around OpenAI Chat API, allows system/user prompts and optional JSON schema validation. Higher insights: this could be used to summarise information or gain new insights from them.
+- Purpose: Asynchronous wrapper around an OpenAI-compatible Chat API (DeepSeek by default), allows system/user prompts and optional JSON schema validation. Higher insights: this could be used to summarise information or gain new insights from them.
 - Initialization: 
     from utils.hire_agent import Agent 
     agent = Agent(model: str, system_prompt: str, output_schema: Optional[Dict] = None)
@@ -167,12 +167,12 @@ Class: Agent
     }
 }
 
-    - model could be "gpt-4.1", "gpt-4o-mini", based on whether you need reasoning ability(if reasoning ability is needed, gpt-4o-mini could be a better choice).
+    - model could be "deepseek-chat" (fast general model, supports JSON output) or "deepseek-reasoner" (stronger reasoning; does not support the JSON response_format, so only ask it to emit raw JSON text).
 
 2. Embedding
 Class: Embedding 
 
-- Purpose: Async embedding manager for computing single or batch embeddings, with optional similarity calculation. Higher insights: this could be used to find connections between texts.
+- Purpose: Async embedding manager for computing single or batch embeddings, with optional similarity calculation (uses an OpenAI-compatible embedding endpoint such as text-embedding-3-small; DeepSeek does not provide embeddings). Higher insights: this could be used to find connections between texts.
 - Initialization:
     from utils.hire_agent import Embedding
     embedder = Embedding(model: str = "text-embedding-3-small", retries: int  = 3, retry_delay: float = 1.0)

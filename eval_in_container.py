@@ -21,7 +21,7 @@ async def run_evaluation(
                 mode: Literal["test","eval"], 
                 memory_SHA: str, 
                 eval_type = 'sequential', 
-                model = 'gpt-4o-mini',
+                model = 'deepseek-chat',
                 train_size = 30,
                 status = 'train',
                 batch_max_update_concurrent = 10, 

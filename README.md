@@ -65,8 +65,14 @@ pip install -r requirements.txt
 
 # Then add your API key to the `.env` file:
 # .env
-OPENAI_API_KEY=your_openai_api_key_here
+DEEPSEEK_API_KEY=your_deepseek_api_key_here
 ```
+
+> [!NOTE]
+> This fork uses **DeepSeek** instead of OpenAI for all chat completions:
+> - `--meta_model` / `--execution_model` default to `deepseek-chat`; `deepseek-reasoner` is also supported (it cannot use the JSON `response_format`, so the JSON analysis step is more reliable with `deepseek-chat`).
+> - DeepSeek has no embeddings endpoint, so embedding-based memory designs (`similarity`, `g-memory`) still use OpenAI embeddings via `OPENAI_API_KEY`. Point `EMBEDDING_BASE_URL` at any OpenAI-compatible embeddings service to avoid OpenAI entirely.
+> - All LLM endpoints are configurable via `LLM_BASE_URL` / `LLM_API_KEY` / `EMBEDDING_BASE_URL` / `EMBEDDING_API_KEY`.
 
 ---
 
@@ -102,8 +108,8 @@ To run the learning process that discovers new memory designs:
 ```bash
 python run_main.py \
     --rollout_type batched \
-    --meta_model gpt-5 \
-    --execution_model gpt-5-nano \
+    --meta_model deepseek-chat \
+    --execution_model deepseek-chat \
     --batch_max_update_concurrent 10 \
     --batch_max_retrieve_concurrent 10 \
     --task_type alfworld \
@@ -131,12 +137,12 @@ python run_main.py \
     <tr>
       <td><code>--meta_model</code></td>
       <td>Model used by the meta agent to propose memory designs</td>
-      <td align="center"><code>gpt-5</code>, <code>gpt-4.1</code>, etc.</td>
+      <td align="center"><code>deepseek-chat</code>, <code>deepseek-reasoner</code></td>
     </tr>
     <tr>
       <td><code>--execution_model</code></td>
       <td>Model used by agents during task execution</td>
-      <td align="center"><code>gpt-5-mini/medium</code>, <code>gpt-5-nano/low</code>, <code>gpt-4o-mini</code>, etc.</td>
+      <td align="center"><code>deepseek-chat</code>, <code>deepseek-reasoner</code></td>
     </tr>
     <tr>
       <td><code>--batch_max_update_concurrent</code></td>

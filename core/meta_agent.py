@@ -30,7 +30,7 @@ RECORDER = {
 }
 
 class MetaAgent:
-    def __init__(self, task_type, meta_model = 'gpt-4.1', execution_model = 'gpt-4o-mini', status = 'train', history_ckpt_path: Optional[str] = None):
+    def __init__(self, task_type, meta_model = 'deepseek-chat', execution_model = 'deepseek-chat', status = 'train', history_ckpt_path: Optional[str] = None):
         self.memo_manager = Memo_Manager(
             task_type = task_type,
             status = status,

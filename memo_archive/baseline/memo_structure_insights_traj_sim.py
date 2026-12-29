@@ -110,12 +110,12 @@ class InsightsMemory(MemoStructure):
       if recorder.reward == 1.0:
          agent = Agent(
                system_prompt = GET_SUCCESS_PROMPT,
-               model = 'gpt-4o-mini'
+               model = 'deepseek-chat'
          )
       else:
          agent = Agent(
                system_prompt = GET_FAIL_PROMPT,
-               model = 'gpt-4o-mini'
+               model = 'deepseek-chat'
          )
       max_retries = 3
       for attempt in range(max_retries):

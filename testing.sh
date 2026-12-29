@@ -1,7 +1,7 @@
 python run_main.py \
     --rollout_type batched \
-    --meta_model gpt-5 \
-    --execution_model gpt-5-nano/low \
+    --meta_model deepseek-chat \
+    --execution_model deepseek-chat \
     --batch_max_update_concurrent 10 \
     --batch_max_retrieve_concurrent 10 \
     --task_type alfworld \
@@ -10,8 +10,8 @@ python run_main.py \
 
 python run_main.py \
     --rollout_type sequential \
-    --meta_model gpt-5 \
-    --execution_model gpt-5-nano/low \
+    --meta_model deepseek-chat \
+    --execution_model deepseek-chat \
     --batch_max_update_concurrent 10 \
     --batch_max_retrieve_concurrent 10 \
     --task_type alfworld \
@@ -22,8 +22,8 @@ python run_main.py \
 
 python run_main.py \
     --rollout_type batched \
-    --meta_model gpt-5 \
-    --execution_model gpt-5-nano/low \
+    --meta_model deepseek-chat \
+    --execution_model deepseek-chat \
     --batch_max_update_concurrent 10 \
     --batch_max_retrieve_concurrent 10 \
     --task_type textworld \
@@ -32,8 +32,8 @@ python run_main.py \
 
 python run_main.py \
     --rollout_type batched \
-    --meta_model gpt-5 \
-    --execution_model gpt-5-nano/low \
+    --meta_model deepseek-chat \
+    --execution_model deepseek-chat \
     --batch_max_update_concurrent 10 \
     --batch_max_retrieve_concurrent 10 \
     --task_type babaisai \
@@ -42,8 +42,8 @@ python run_main.py \
 
 python run_main.py \
     --rollout_type batched \
-    --meta_model gpt-5 \
-    --execution_model gpt-5-nano/low \
+    --meta_model deepseek-chat \
+    --execution_model deepseek-chat \
     --batch_max_update_concurrent 10 \
     --batch_max_retrieve_concurrent 10 \
     --task_type minihack \

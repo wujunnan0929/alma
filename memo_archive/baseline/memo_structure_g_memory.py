@@ -531,7 +531,7 @@ class GMemory(MemoStructure):
                 trajectory=success_task.task_description + '\n' + success_task.task_trajectory,
                 query_scenario=query_task
             )
-            agent = Agent(GMemoryPrompts.generative_task_system_prompt, model='gpt-4o-mini')
+            agent = Agent(GMemoryPrompts.generative_task_system_prompt, model='deepseek-chat')
             response: str = await agent.ask(prompt)
             score = int(re.search(r'\d+', response).group()) if re.search(r'\d+', response) else 0
             importance_score.append(score)
@@ -579,7 +579,7 @@ class GMemory(MemoStructure):
             task=mas_message_copy.task_description,
             trajectory=mas_message_copy.get_extra_field('clean_traj')
         )
-        agent = Agent(system_prompt, model='gpt-4o-mini')
+        agent = Agent(system_prompt, model='deepseek-chat')
         response: str = await agent.ask(prompt, temperature=0.1)
         mas_message_copy.add_extra_field('key_steps', response)
 
@@ -593,7 +593,7 @@ class GMemory(MemoStructure):
     
     async def _detect_mistakes(self, mas_message: MASMessage) -> str:
         user_prompt: str = GMemoryPrompts.detect_mistakes_user_prompt.format(task=mas_message.task_description, trajectory=mas_message.get_extra_field('clean_traj'))
-        agent = Agent(GMemoryPrompts.detect_mistakes_system_prompt, model='gpt-4o-mini')
+        agent = Agent(GMemoryPrompts.detect_mistakes_system_prompt, model='deepseek-chat')
         response: str = await agent.ask(user_prompt)
 
         return response
@@ -648,7 +648,7 @@ class GMemory(MemoStructure):
             )
         
         # Use the language model to generate role-specific insights
-        agent = Agent(system_prompt, model='gpt-4o-mini')
+        agent = Agent(system_prompt, model='deepseek-chat')
         role_insights = await agent.ask(user_prompt)
 
         try: 
@@ -967,7 +967,7 @@ class InsightsManager:
                 current_rules='\n'.join(batch),
                 limited_number=actual_num//3
             )
-            agent = Agent(GMemoryPrompts.merge_rules_system_prompt, model='gpt-4o-mini')
+            agent = Agent(GMemoryPrompts.merge_rules_system_prompt, model='deepseek-chat')
             raw_merged_rules = await agent.ask(user_prompt)
             merged_rules.extend(parse_numbered_list(raw_merged_rules))
 
@@ -1140,7 +1140,7 @@ class InsightsManager:
         for pair in compare_pairs:
             compare_prompts: list[Dict] = self._build_comparative_prompts(pair[0], pair[1], rule_list)
             compare_prompts[0]['content'] += suffix
-            agent = Agent('', model='gpt-4o-mini')
+            agent = Agent('', model='deepseek-chat')
             response: str = await agent.ask(compare_prompts, with_full_msg = True)
             parsed_operations = self._parse_rules(response)
             processed_operations = map_operations(parsed_operations)
@@ -1156,7 +1156,7 @@ class InsightsManager:
         for chunk in successful_task_chunks:
             success_prompts: list[Dict] = self._build_success_prompts(chunk, rule_list) 
             success_prompts[0]['content'] += suffix
-            agent = Agent('', model='gpt-4o-mini')
+            agent = Agent('', model='deepseek-chat')
             response: str = await agent.ask(success_prompts, with_full_msg = True)
             parsed_operations = self._parse_rules(response)
             processed_operations = map_operations(parsed_operations)

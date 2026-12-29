@@ -172,7 +172,7 @@ async def main(module_path: str,
                 batch_max_retrieve_concurrent = 10,
                 mode = 'eval', 
                 eval_type = 'seqential', 
-                model = 'gpt-4o-mini',
+                model = 'deepseek-chat',
                 train_size = 500,
                 status = 'train',
                 update_size: Optional[int] = None,
@@ -238,7 +238,7 @@ if __name__ == "__main__":
     parser.add_argument("--batch_max_retrieve_concurrent", default=10, help="number of retrieve concurrent")
     parser.add_argument("--mode", default='eval', help="mode for evals or execution test")
     parser.add_argument("--eval_type", default="seqential", help="can choose from \'sequential\' and \'batched\'")
-    parser.add_argument("--model", default='gpt-4o-mini')
+    parser.add_argument("--model", default='deepseek-chat')
     parser.add_argument("--train_size", default=500)
     parser.add_argument("--status", default='train')
     parser.add_argument("--update_size", default=None)
